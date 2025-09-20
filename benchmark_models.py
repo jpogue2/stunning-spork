@@ -304,10 +304,7 @@ def main():
         run([py, __file__, "--config", args.config, "--no-venv", "--results", args.results], env=env)
         return
 
-    if platform.system() != "Linux":
-        print("[info] Jetson version check skipped (not Linux)")
-    else:
-        print("[jetson]", jetson_versions())
+    print("[jetson]", jetson_versions())
 
     device_global = pick_device(defaults.device)
     rows = []

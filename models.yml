@@ -1,10 +1,10 @@
 # models.yml
 defaults:
-  device: "auto"
-  precision: "fp32"       # fp16 is good on Orin; switch to fp32 if needed
+  device: "cuda"          # Jetson GPU
+  precision: "fp16"       # good on Orin; switch to fp32 if needed
   warmup_runs: 5
   timed_runs: 20
-  batch_size: 1           # 2 would be conservative for memory across models
+  batch_size: 2           # conservative for memory across models
   seq_len: 256
   image_size: 640         # YOLO default; others override as needed
   extra_pip:
@@ -24,7 +24,7 @@ models:
     batch_size: 2
     extra_pip: ["ultralytics>=8.3.0"]  # export & inference
     # Set use_trt: true to auto-export and time TensorRT engine on Jetson
-    use_trt: false               # requires TensorRT (provided by JetPack)
+    use_trt: true               # requires TensorRT (provided by JetPack)
 
   - name: "DINOv2 ViT-S (feature extraction)"
     kind: "dinov2_features"
