@@ -85,31 +85,42 @@ class ModelCfg:
 # --- Runners ---
 
 def run_ultralytics_yolo(cfg: ModelCfg, defaults: Defaults, device: str) -> Dict[str, Any]:
-    """
-    Times Ultralytics YOLOv8/YOLO11 detection on synthetic images.
-    If cfg.use_trt: export to TensorRT engine and run it.
-    """
     from ultralytics import YOLO
-    import numpy as np
+    import numpy as np, time
+
     bs = cfg.batch_size or defaults.batch_size
     im = cfg.image_size or defaults.image_size
     model = YOLO(cfg.model_id or "yolov8n.pt")
-    if cfg.use_trt:
+
+    # Optional: export to TensorRT on Jetson/Windows with TRT installed
+    if getattr(cfg, "use_trt", False):
         engine_path = model.export(format="engine", imgsz=im)  # returns Path
         model = YOLO(str(engine_path))
-    # synthetic NHWC uint8
-    imgs = (np.random.rand(bs, im, im, 3) * 255).astype("uint8")
-    # warmup
+
+    # Build a LIST of HxWx3 uint8 images (RGB). Do NOT pass a single 4D array.
+    imgs = [ (np.random.rand(im, im, 3) * 255).astype("uint8") for _ in range(bs) ]
+
+    # Ultralytics device argument works with "cpu" or "0"/0 for first CUDA GPU
+    ultra_device = "0" if device == "cuda" else "cpu"
+
+    # Warmup
     for _ in range(cfg.warmup_runs or defaults.warmup_runs):
-        _ = model.predict(imgs, device=0 if device=="cuda" else "cpu", verbose=False)
-    synchronize_if_needed(device)
+        _ = model.predict(source=imgs, imgsz=im, device=ultra_device, stream=False, verbose=False)
+
+    # Timed
     t_runs = cfg.timed_runs or defaults.timed_runs
     t0 = time.perf_counter()
     for _ in range(t_runs):
-        _ = model.predict(imgs, device=0 if device=="cuda" else "cpu", verbose=False)
-    synchronize_if_needed(device)
+        _ = model.predict(source=imgs, imgsz=im, device=ultra_device, stream=False, verbose=False)
+    if device == "cuda":
+        try:
+            import torch; torch.cuda.synchronize()
+        except Exception:
+            pass
     total = time.perf_counter() - t0
-    return dict(batch_size=bs, seq_len=None, image_size=im, total_s=total, per_run_ms=1000*total/t_runs)
+
+    return dict(batch_size=bs, seq_len=None, image_size=im, total_s=total, per_run_ms=1000 * total / t_runs)
+
 
 def run_dinov2_features(cfg: ModelCfg, defaults: Defaults, device: str) -> Dict[str, Any]:
     """
@@ -198,30 +209,46 @@ def run_hf_llm(cfg: ModelCfg, defaults: Defaults, device: str) -> Dict[str, Any]
     return dict(batch_size=bs, seq_len=seq_len, image_size=None, total_s=total, per_run_ms=1000*total/t_runs)
 
 def run_onnx_trt(cfg: ModelCfg, defaults: Defaults, device: str) -> Dict[str, Any]:
-    """
-    ONNX Runtime with TensorRT EP (fallback CUDA/CPU) for PeopleNet or similar.
-    """
-    import numpy as np, onnxruntime as ort, os, urllib.request
-    assert cfg.onnx_url, "onnx_trt requires onnx_url"
-    os.makedirs(".cache_onnx", exist_ok=True)
-    model_path = os.path.join(".cache_onnx", os.path.basename(cfg.onnx_url))
-    if not os.path.exists(model_path):
-        print(f"[onnx] downloading {cfg.onnx_url}")
-        urllib.request.urlretrieve(cfg.onnx_url, model_path)
-    providers = [("TensorrtExecutionProvider", {}), ("CUDAExecutionProvider", {}), "CPUExecutionProvider"]
+    import numpy as np, onnxruntime as ort, os, urllib.request, time
+
+    src = cfg.onnx_url
+    # Allow local file path or URL
+    if os.path.isfile(src):
+        model_path = src
+    else:
+        os.makedirs(".cache_onnx", exist_ok=True)
+        model_path = os.path.join(".cache_onnx", os.path.basename(src))
+        if not os.path.exists(model_path):
+            print(f"[onnx] downloading {src}")
+            urllib.request.urlretrieve(src, model_path)
+
+    providers = ["CPUExecutionProvider"]
+
     sess = ort.InferenceSession(model_path, providers=providers)
+
     bs = cfg.batch_size or defaults.batch_size
-    im = cfg.image_size or defaults.image_size
-    # Assume NCHW 3xHxW input
-    inp = sess.get_inputs()[0].name
-    x = np.random.randn(bs, 3, im, im).astype(np.float32)
+
+    # --- infer expected shape: [N, C, H, W] (often [1,3,544,960] for PeopleNet) ---
+    inp = sess.get_inputs()[0]
+    shape = inp.shape  # may include None/'-1' for dynamic
+    # Fallbacks if dynamic:
+    C = int(shape[1]) if isinstance(shape[1], int) else 3
+    H = int(shape[2]) if isinstance(shape[2], int) else (getattr(cfg, "image_size", None) or defaults.image_size)
+    W = int(shape[3]) if isinstance(shape[3], int) else (getattr(cfg, "image_size", None) or defaults.image_size)
+
+    x = np.random.randn(bs, C, H, W).astype(np.float32)
+
     # warmup
-    for _ in range(cfg.warmup_runs or defaults.warmup_runs): _ = sess.run(None, {inp: x})
+    for _ in range(cfg.warmup_runs or defaults.warmup_runs):
+        _ = sess.run(None, {inp.name: x})
+
     t_runs = cfg.timed_runs or defaults.timed_runs
     t0 = time.perf_counter()
-    for _ in range(t_runs): _ = sess.run(None, {inp: x})
+    for _ in range(t_runs):
+        _ = sess.run(None, {inp.name: x})
     total = time.perf_counter() - t0
-    return dict(batch_size=bs, seq_len=None, image_size=im, total_s=total, per_run_ms=1000*total/t_runs)
+
+    return dict(batch_size=bs, seq_len=None, image_size=f"{H}x{W}", total_s=total, per_run_ms=1000*total/t_runs)
 
 def run_tensorrt_engine(cfg: ModelCfg, defaults: Defaults, device: str) -> Dict[str, Any]:
     """

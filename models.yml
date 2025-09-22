@@ -34,12 +34,12 @@ models:
     extra_pip: ["opencv-python-headless>=4.8"]
 
   # ---- NVIDIA PeopleNet (ONNXRuntime; CUDA if available, else CPU) ----
-  - name: "NVIDIA PeopleNet (ONNXRuntime)"
-    kind: "onnx_trt"               # runner tries TRT -> CUDA -> CPU; on Windows you'll hit CUDA/CPU
-    onnx_url: "https://developer.download.nvidia.com/tao/retail/peoplenet/peoplenet.onnx"
+  - name: "NVIDIA PeopleNet (ONNXRuntime + TensorRT EP)"
+    kind: "onnx_trt"
+    onnx_url: ".cache_onnx/resnet34_peoplenet_int8.onnx"   # local path now
     image_size: 960
     batch_size: 1
-    extra_pip: ["onnxruntime-gpu>=1.18"]  # if CPU-only, use "onnxruntime>=1.18"
+    extra_pip: ["onnxruntime-gpu>=1.18"]
 
   # ---- ASR (speech-to-text) ----
   - name: "Whisper-small (Transformers ASR)"

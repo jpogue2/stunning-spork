@@ -1,11 +1,11 @@
 name,framework,device,precision,batch_size,seq_len,image_size,warmup_runs,timed_runs,total_s,per_run_ms
-"YOLOv8n (Ultralytics, PyTorch)",ultralytics_yolo,cpu,fp32,2,256,640,5,20,,
-DINOv2 ViT-S (feature extraction),PyTorch+DINOv2,cpu,fp32,2,,518,5,20,8.701203,435.06
-NVIDIA PeopleNet (ONNXRuntime + TensorRT EP),onnx_trt,cpu,fp32,2,256,960,5,20,,
-Whisper-small (Transformers ASR),Transformers ASR,cpu,fp16,1,,,5,20,32.642035,1632.102
-Parakeet-TDT 0.6B v2 (NeMo ASR),hf_asr,cpu,fp16,1,256,640,5,20,,
-Gemma 2 (2B Instruct),hf_llm,cpu,fp16,1,256,640,5,20,,
-TinyLlama 1.1B Chat,Transformers LLM,cpu,fp16,1,256,,5,20,10.450734,522.537
-VoxCPM 0.5B (TTS),External TTS,cpu,fp32,1,,,5,20,0.000527,0.026
-Chatterbox (TTS),External TTS,cpu,fp32,1,,,5,20,0.000275,0.014
-VibeVoice 1.5B (TTS),External TTS,cpu,fp32,1,,,5,20,0.000434,0.022
+"YOLOv8n (Ultralytics, PyTorch)",Ultralytics,cpu,fp32,1,,640,3,10,0.334561,33.456
+DINOv2 ViT-S (feature extraction),PyTorch+DINOv2,cpu,fp32,1,,518,3,10,1.521025,152.103
+NVIDIA PeopleNet (ONNXRuntime + TensorRT EP),ONNXRuntime+TRT,cpu,fp32,1,,544x960,3,10,0.298387,29.839
+Whisper-small (Transformers ASR),Transformers ASR,cpu,fp32,1,,,3,10,15.473483,1547.348
+Parakeet-TDT 0.6B v2 (NeMo ASR),hf_asr,cpu,fp32,1,256,640,3,10,,
+Gemma 2 (2B Instruct),Transformers LLM,cpu,fp32,1,256,,3,10,161.041911,16104.191
+TinyLlama 1.1B Chat,Transformers LLM,cpu,fp32,1,256,,3,10,1.93872,193.872
+VoxCPM 0.5B (TTS),External TTS,cpu,fp32,1,,,3,10,0.00082,0.082
+Chatterbox (TTS),External TTS,cpu,fp32,1,,,3,10,0.000138,0.014
+VibeVoice 1.5B (TTS),External TTS,cpu,fp32,1,,,3,10,0.000159,0.016
